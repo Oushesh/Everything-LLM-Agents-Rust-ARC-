@@ -39,12 +39,17 @@ class DeterministicSupervisor:
                     agent_policy = self.policies["agents"][agent_name],
                     alert_policy = alert_policy,
                 )
-                return agent,alert_policy,
+                return agent,alert_policy,match.groupdict()
+
+            
+        raise ValueError(f"No Deterministic route matched dict: {alert_text!r}")
 
 
+"""
 # Define another class here
 
 class LLMSupervisor:
     def __init__(self,policies:dict):
         self.policies = policies
         self.llm = LLM() #Which arguments go in and out from the llm call? and we also .
+"""
