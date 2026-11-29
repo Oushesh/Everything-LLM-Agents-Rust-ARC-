@@ -16,10 +16,6 @@ AGENT_REGISTRY = {
 
 # Define the Supervisor and how does it work here
 
-
-
-
-
 class DeterministicSupervisor:
     def __init__(self,policies:dict):
         self.policies = policies
@@ -45,3 +41,10 @@ class DeterministicSupervisor:
                 )
                 return agent,alert_policy,
 
+
+# Define another class here
+
+class LLMSupervisor:
+    def __init__(self,policies:dict):
+        self.policies = policies
+        self.llm = LLM() #Which arguments go in and out from the llm call? and we also .
