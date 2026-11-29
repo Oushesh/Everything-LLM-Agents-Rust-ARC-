@@ -92,9 +92,8 @@ def load_all_policies(base_dir:Path) -> dict:
         }
     }
 
-
 # Here all the information from the .md files have been passed so you have: the data as input.
-
+# 
 
 
 

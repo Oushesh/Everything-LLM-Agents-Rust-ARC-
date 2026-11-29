@@ -1,0 +1,107 @@
+policies = {
+    "autonomy": {
+        "meta": {
+            "environments": {
+                "DEV": "auto",
+                "UAT": "supervised",
+                "PROD": "approval_required",
+            },
+            "max_failures_before_trip": 3,
+        },
+        "sections": {
+            "Rules": (
+                "- `DEV`: Execute automatically once all 5 Safety Mesh gates pass.\n""- `UAT`: Execute automatically only if `risk_level` is `LOW`; otherwise escalate.\n""- `PROD`: Require explicit human approval when `risk_level` is `MEDIUM` or `HIGH`, ""or when parameter exceeds `require_approval_above`."
+            )
+        },
+        "path": "policies/brain/autonomy_levels.md",
+    },
+    "routing": {
+        "meta": {
+            "routes": [
+                {
+                    "alert_type": "tablespace_full",
+                    "agent": "storage_agent"
+                },
+                {
+                    "alert_type": "session_blocker",
+                    "agent": "session_agent"
+                },
+            ]
+        },
+        "sections": {
+            "Routing Contract": "Deterministic regex matching only. No LLM classification permitted in the supervisor layer."
+        },
+        "path": "policies/brain/routing_rules.md",
+    },
+    "alerts": {
+        "tablespace_full": {
+            "meta": {
+                "alert_type": "tablespace_full",
+                "risk_level": "MEDIUM",
+                "action_type": "ADD_DATAFILE",
+                "max_size_gb": 32,
+                "require_approval_above": 16,
+                "max_blast_radius": 1,
+            },
+            "sections": {
+                "Pattern": r"tablespace\s+(?P<target>[A-Z0-9_]+)\s+at\s+(?P<pct>\d+)%",
+                "Forward Template": "ALTER TABLESPACE {target} ADD DATAFILE SIZE {size_gb}G;",
+                "Rollback Template": "ALTER TABLESPACE {target} DROP DATAFILE;",
+                "Validation Query": "SELECT used_percent FROM dba_tablespace_usage_metrics WHERE tablespace_name = '{target}';",
+            },
+            "path": "policies/alerts/tablespace_full.md",
+        },
+        "session_blocker": {
+            "meta": {
+                "alert_type": "session_blocker",
+                "risk_level": "HIGH",
+                "action_type": "KILL_SESSION",
+                "protected_users": [
+                    "SYS",
+                    "SYSTEM",
+                    "DBSNMP"
+                ],
+                "require_approval_above": 0,
+                "max_blast_radius": 1,
+            },
+            "sections": {
+                "Pattern": r"blocking\s+session\s+(?P<sid>\d+),(?P<serial>\d+)\s+user=(?P<db_user>[A-Z0-9_]+)",
+                "Forward Template": "ALTER SYSTEM KILL SESSION '{sid},{serial}' IMMEDIATE;",
+                "Rollback Template": "-- Session termination is non-reversible; state snapshot logged prior to kill: SID={sid},SERIAL={serial}",
+                "Validation Query": "SELECT COUNT(*) FROM v$session WHERE sid = {sid} AND serial# = {serial};",
+            },
+            "path": "policies/alerts/session_blocker.md",
+        },
+    },
+    "agents": {
+        "storage_agent": {
+            "meta": {
+                "agent_name": "storage_agent",
+                "allowed_actions": [
+                    "ADD_DATAFILE"
+                ],
+                "default_increment_gb": 10,
+            },
+            "sections": {
+                "Scoring Rubric": (
+                    "- Penalize any candidate exceeding `max_size_gb`.\n""- Prefer minimal viable capacity expansion (`default_increment_gb`) that brings utilization below 80%."
+                )
+            },
+            "path": "policies/agents/storage_agent.md",
+        },
+        "session_agent": {
+            "meta": {
+                "agent_name": "session_agent",
+                "allowed_actions": [
+                    "KILL_SESSION"
+                ],
+            },
+            "sections": {
+                "Scoring Rubric": (
+                    "- Never target sessions owned by `protected_users`.\n""- Always capture session SQL_ID in the rollback/audit snapshot before termination."
+                )
+            },
+            "path": "policies/agents/session_agent.md",
+        },
+    },
+}
