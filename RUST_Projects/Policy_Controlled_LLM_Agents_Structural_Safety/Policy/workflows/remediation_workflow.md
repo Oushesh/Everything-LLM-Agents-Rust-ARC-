@@ -127,3 +127,7 @@ Is environment = PROD?
             - Workflow remains in TIMEOUT until manually resolved
 
 ## Timeout Exceptions
+   * Self-resolving issues: If the author re-verifies and the issue has resolved itself (e.g., space freed by log rotation), the approval request is automaticalyl cancelled and the workflow is marked as SELF_RESOLVED.
+
+   * Worsening Conditions: If the issue severeity increases during the approvl wait (e.g. tablespace goes from 92% to 97%), a new urgent notification is sent alongside the existing approval request.
+
