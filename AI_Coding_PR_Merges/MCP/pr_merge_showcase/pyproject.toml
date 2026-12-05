@@ -1,0 +1,12 @@
+[project]
+name = "pr-merge-showcase"
+version = "0.1.0"
+description = "Interview showcase comparing Classical M×N REST tool integrations vs FastMCP M+N universal MCP architecture"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "fastmcp>=4.2.7",
+    "httpx>=0.28.0",
+    "uvicorn>=0.34.0",
+]
