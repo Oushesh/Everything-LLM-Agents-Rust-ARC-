@@ -137,3 +137,5 @@ pub fn verify_token(db_path: &str, raw: &str) -> Result<AuthenticatedToken, (u16
 
     Ok(AuthenticatedToken { name, scope })
 }
+
+// Need to complete this and start the company here.
