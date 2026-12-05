@@ -2,6 +2,8 @@
 
 An interview-ready, offline-runnable architecture demo showing **why MCP exists** and how **FastMCP** eliminates `M × N` per-model integration sprawl across 5 production engineering data sources.
 
+> 📐 Full design doc with architecture diagrams: [PR_MERGE_GATE_COMPARISON_PLAN.md](./PR_MERGE_GATE_COMPARISON_PLAN.md)
+
 ---
 
 ## The Scenario
@@ -40,6 +42,29 @@ uv run fastmcp inspect solution2_fastmcp/mcp_servers.py
 uv run fastmcp call solution2_fastmcp/mcp_servers.py github_get_pr pr_id=142
 uv run fastmcp dev inspector solution2_fastmcp/mcp_servers.py
 ```
+
+---
+
+## Live Jira Mode (Optional)
+
+The Jira MCP tool defaults to offline fixtures (`JIRA_MODE=mock`). To query a real Jira Cloud site instead:
+
+```bash
+export JIRA_MODE=live
+export JIRA_BASE_URL=https://<your-site>.atlassian.net
+export JIRA_EMAIL=you@company.com
+export JIRA_API_TOKEN=<token from id.atlassian.com/manage-profile/security/api-tokens>
+
+# Optional: site-specific custom field IDs (find them via GET /rest/api/3/field)
+export JIRA_AC_FIELD=customfield_10050        # "Acceptance criteria verified"
+export JIRA_ROLLBACK_FIELD=customfield_10051  # "Rollback plan"
+# Without JIRA_AC_FIELD, acceptance is inferred from workflow status:
+export JIRA_READY_STATUSES="Ready for Merge,Ready for Release,Done"
+
+uv run fastmcp call solution2_fastmcp/mcp_servers.py jira_get_issue issue_key=PROJ-123
+```
+
+The live response is normalized to the exact same shape as the mock, so **no agent or host code changes**. That's the MCP decoupling in action.
 
 ---
 

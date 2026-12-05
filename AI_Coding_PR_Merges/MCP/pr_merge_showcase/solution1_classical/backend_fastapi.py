@@ -20,8 +20,8 @@ from shared_data import (
     JIRA_DB,
     PR_DB,
     check_sql_migration,
-    evaluate_merge_policy,
 )
+from policy_engine import evaluate_merge_policy
 
 app = FastAPI(
     title="Classical PR Merge Gatekeeper REST API",
@@ -47,7 +47,7 @@ def get_github_pr(pr_id: int) -> dict:
     return PR_DB[pr_id]
 
 
-# 2. Staging DB Migration REST endpoint
+# 2. Staging DB Migration REST endpoint you have have any function here
 @app.post("/postgres/migration-check")
 def post_migration_check(req: SqlMigrationRequest) -> dict:
     return check_sql_migration(req.migration_sql)

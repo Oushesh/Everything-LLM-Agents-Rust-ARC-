@@ -1,0 +1,37 @@
+{
+    "": {
+        "entityTypes": {
+            "Role": {},
+            "User": {
+                "memberOfTypes": [
+                    "Role"
+                ]
+            },
+            "PullRequest": {
+                "shape": {
+                    "type": "Record",
+                    "attributes": {
+                        "branch": {
+                            "type": "String"
+                        },
+                        "risk": {
+                            "type": "String"
+                        }
+                    }
+                }
+            }
+        },
+        "actions": {
+            "merge": {
+                "appliesTo": {
+                    "principalTypes": [
+                        "User"
+                    ],
+                    "resourceTypes": [
+                        "PullRequest"
+                    ]
+                }
+            }
+        }
+    }
+}

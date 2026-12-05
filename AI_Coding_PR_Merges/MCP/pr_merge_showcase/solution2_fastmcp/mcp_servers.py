@@ -14,6 +14,7 @@ a unified gateway (`gateway_mcp`).
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -54,15 +55,64 @@ def check_migration(migration_sql: str) -> dict[str, Any]:
 
 
 # 3. Jira MCP Server
+#    JIRA_MODE=mock (default) -> offline fixtures from shared_data.JIRA_DB
+#    JIRA_MODE=live           -> Jira Cloud REST API v3
+#      Required env: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
+#      Optional env: JIRA_AC_FIELD, JIRA_ROLLBACK_FIELD (site-specific custom field IDs,
+#                    discover via GET /rest/api/3/field), JIRA_READY_STATUSES (comma-separated)
 jira_mcp = FastMCP("Jira-Source")
 
+JIRA_MODE = os.getenv("JIRA_MODE", "mock").lower()
 
-@jira_mcp.tool()
-def get_issue(issue_key: str) -> dict[str, Any]:
-    """Fetch Jira ticket status, acceptance criteria, and rollback plan."""
+
+def _get_issue_mock(issue_key: str) -> dict[str, Any]:
     if issue_key not in JIRA_DB:
         raise ValueError(f"Jira issue {issue_key} not found")
     return JIRA_DB[issue_key]
+
+
+async def _get_issue_live(issue_key: str) -> dict[str, Any]:
+    import httpx
+
+    try:
+        base_url = os.environ["JIRA_BASE_URL"].rstrip("/")
+        auth = (os.environ["JIRA_EMAIL"], os.environ["JIRA_API_TOKEN"])
+    except KeyError as missing:
+        raise ValueError(f"JIRA_MODE=live requires env var {missing}") from None
+
+    ac_field = os.getenv("JIRA_AC_FIELD", "")
+    rollback_field = os.getenv("JIRA_ROLLBACK_FIELD", "")
+    ready_statuses = {
+        s.strip().lower()
+        for s in os.getenv("JIRA_READY_STATUSES", "Ready for Merge,Ready for Release,Done").split(",")
+    }
+    fields = ",".join(f for f in ("summary", "status", ac_field, rollback_field) if f)
+
+    async with httpx.AsyncClient(base_url=base_url, auth=auth, timeout=10) as http:
+        resp = await http.get(f"/rest/api/3/issue/{issue_key}", params={"fields": fields})
+        if resp.status_code == 404:
+            raise ValueError(f"Jira issue {issue_key} not found")
+        resp.raise_for_status()
+        f = resp.json()["fields"]
+
+    status = f["status"]["name"]
+    # Fall back to workflow status if the site has no dedicated custom field.
+    ac_verified = bool(f.get(ac_field)) if ac_field else status.lower() in ready_statuses
+    return {
+        "issue_key": issue_key,
+        "summary": f.get("summary", ""),
+        "status": status,
+        "acceptance_criteria_verified": ac_verified,
+        "rollback_plan_documented": bool(f.get(rollback_field)) if rollback_field else False,
+    }
+
+
+@jira_mcp.tool()
+async def get_issue(issue_key: str) -> dict[str, Any]:
+    """Fetch Jira ticket status, acceptance criteria, and rollback plan."""
+    if JIRA_MODE == "live":
+        return await _get_issue_live(issue_key)
+    return _get_issue_mock(issue_key)
 
 
 # 4. Datadog Canary MCP Server
