@@ -92,7 +92,7 @@ async def health() -> ServerStatus:
 # 3. Mount MCP v2 Streamable HTTP sub-applications with transport flags
 app.mount(
     "/stateless",
-    stateless_mcp.streamable_http_app(stateless_http=True, json_response=True),
+    stateless_mcp.streamable_http_app(stateless_http=False, json_response=True),
 )
 app.mount(
     "/stateful",
