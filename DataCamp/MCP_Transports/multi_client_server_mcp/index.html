@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Multi-Client Single-Server MCP Visualizer</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --green: #4ade80;
+            --amber: #fbbf24;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        header {
+            max-width: 1100px;
+            margin: 0 auto 24px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            background: var(--card);
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        select,
+        button {
+            background: #0f172a;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        button.primary {
+            background: var(--accent);
+            color: #0f172a;
+            font-weight: 700;
+            border: none;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        /* Architecture Diagram Layout */
+        .diagram {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .clients-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+
+        .client-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            position: relative;
+            transition: border-color 0.2s;
+        }
+
+        .client-card.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+        }
+
+        .client-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #0f172a;
+            color: var(--amber);
+            border: 1px solid var(--border);
+        }
+
+        .inputs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .inputs input {
+            width: 64px;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .log-box {
+            background: #090d16;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px;
+            height: 170px;
+            overflow-y: auto;
+            font-size: 12px;
+            line-height: 1.45;
+            white-space: pre-wrap;
+        }
+
+        /* Wires */
+        .wires {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            height: 32px;
+        }
+
+        .wire {
+            width: 2px;
+            background: var(--border);
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .wire.pulse {
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        /* Server Box */
+        .server-box {
+            background: var(--card);
+            border: 2px solid var(--accent);
+            border-radius: 12px;
+            padding: 18px;
+        }
+
+        .server-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .server-log {
+            background: #090d16;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            height: 180px;
+            overflow-y: auto;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .c-info {
+            color: var(--accent);
+        }
+
+        .c-ok {
+            color: var(--green);
+        }
+
+        .c-warn {
+            color: var(--amber);
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div>
+            <h1>MCP Single Server ↔ Multiple Clients Visualizer</h1>
+            <div style="color: var(--muted); font-size: 12px; margin-top: 4px;">
+                Compare <code>stateless_http=True, json_response=True</code> vs <code>False, False</code> live
+            </div>
+        </div>
+        <div class="controls">
+            <label style="font-size: 12px; color: var(--muted);">Server Flags:</label>
+            <select id="modeSelect">
+                <option value="stateless">stateless_http=True, json_response=True</option>
+                <option value="stateful">stateless_http=False, json_response=False (SSE)</option>
+            </select>
+            <button class="primary" onclick="runAllClients()">Fire All 3 Clients Simultaneously</button>
+        </div>
+    </header>
+
+    <main class="diagram">
+        <!-- Top Row: 3 Independent MCP Clients -->
+        <div class="clients-row" id="clientsRow"></div>
+
+        <!-- Animated Connection Wires -->
+        <div class="wires">
+            <div class="wire" id="wire-0"></div>
+            <div class="wire" id="wire-1"></div>
+            <div class="wire" id="wire-2"></div>
+        </div>
+
+        <!-- Bottom Box: Single Remote FastMCP Server -->
+        <div class="server-box">
+            <div class="server-header">
+                <div>
+                    <strong>Single Remote FastMCP Server</strong>
+                    <span style="color: var(--muted); font-size: 12px;" id="endpointLabel">→
+                        http://127.0.0.1:8000/stateless/mcp</span>
+                </div>
+                <button onclick="document.getElementById('serverLog').innerHTML = ''">Clear Wire Log</button>
+            </div>
+            <div class="server-log" id="serverLog"></div>
+        </div>
+    </main>
+
+    <script>
+        const CLIENTS = [
+            { id: 0, name: "You (Client 1)", a: 12, b: 8 },
+            { id: 1, name: "Someone else (Client 2)", a: 45, b: 5 },
+            { id: 2, name: "Someone else (Client 3)", a: 100, b: 23 },
+        ];
+
+        const modeSelect = document.getElementById("modeSelect");
+        const endpointLabel = document.getElementById("endpointLabel");
+        modeSelect.addEventListener("change", () => {
+            endpointLabel.textContent = `→ http://127.0.0.1:8000/${modeSelect.value}/mcp`;
+        });
+
+        // Render Client Cards
+        const clientsRow = document.getElementById("clientsRow");
+        CLIENTS.forEach((c) => {
+            clientsRow.innerHTML += `
+        <div class="client-card" id="card-${c.id}">
+          <div class="client-title">
+            <span>${c.name}</span>
+            <span class="badge" id="session-${c.id}">No Session ID</span>
+          </div>
+          <div class="inputs">
+            <input type="number" id="a-${c.id}" value="${c.a}" />
+            <span style="align-self:center;">+</span>
+            <input type="number" id="b-${c.id}" value="${c.b}" />
+            <button onclick="runClient(${c.id})">Call add()</button>
+          </div>
+          <div class="log-box" id="log-${c.id}">Ready.</div>
+        </div>
+      `;
+        });
+
+        function appendLog(elId, msg, cls = "") {
+            const el = document.getElementById(elId);
+            const line = document.createElement("div");
+            if (cls) line.className = cls;
+            line.textContent = msg;
+            el.appendChild(line);
+            el.scrollTop = el.scrollHeight;
+        }
+
+        async function mcpPost(url, payload, sessionId = null) {
+            const headers = {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+            };
+            if (sessionId) headers["Mcp-Session-Id"] = sessionId;
+
+            return fetch(url, {
+                method: "POST",
+                headers,
+                body: JSON.stringify(payload),
+            });
+        }
+
+        async function runClient(id) {
+            const client = CLIENTS[id];
+            const mode = modeSelect.value;
+            const url = `http://127.0.0.1:8000/${mode}/mcp`;
+            const a = Number(document.getElementById(`a-${id}`).value);
+            const b = Number(document.getElementById(`b-${id}`).value);
+
+            const card = document.getElementById(`card-${id}`);
+            const wire = document.getElementById(`wire-${id}`);
+            const logId = `log-${id}`;
+            document.getElementById(logId).innerHTML = "";
+
+            card.classList.add("active");
+            wire.classList.add("pulse");
+
+            try {
+                // Step 1: MCP initialize handshake
+                appendLog(logId, `→ POST initialize (${mode})`, "c-info");
+                const initRes = await mcpPost(url, {
+                    jsonrpc: "2.0",
+                    id: 1,
+                    method: "initialize",
+                    params: {
+                        protocolVersion: "2025-03-26",
+                        capabilities: {},
+                        clientInfo: { name: client.name, version: "1.0.0" },
+                    },
+                });
+
+                const sessionId = initRes.headers.get("Mcp-Session-Id");
+                const sessionBadge = document.getElementById(`session-${id}`);
+                if (sessionId) {
+                    sessionBadge.textContent = `Session: ${sessionId.slice(0, 8)}...`;
+                    sessionBadge.style.color = "#4ade80";
+                } else {
+                    sessionBadge.textContent = "Stateless (No ID)";
+                    sessionBadge.style.color = "#fbbf24";
+                }
+
+                appendLog(
+                    "serverLog",
+                    `[${new Date().toLocaleTimeString()}] ${client.name} initialize → Content-Type: ${initRes.headers.get("Content-Type")} | Mcp-Session-Id: ${sessionId || "NONE"}`,
+                    sessionId ? "c-ok" : "c-warn"
+                );
+
+                // Step 2: Send notifications/initialized
+                await mcpPost(url, { jsonrpc: "2.0", method: "notifications/initialized" }, sessionId);
+
+                // Step 3: Call add() tool
+                appendLog(logId, `→ POST tools/call add(${a}, ${b})`, "c-info");
+                const callRes = await mcpPost(
+                    url,
+                    {
+                        jsonrpc: "2.0",
+                        id: 2,
+                        method: "tools/call",
+                        params: {
+                            name: "add",
+                            arguments: { a, b, client_name: client.name },
+                        },
+                    },
+                    sessionId
+                );
+
+                const contentType = callRes.headers.get("Content-Type") || "";
+                appendLog(
+                    "serverLog",
+                    `[${new Date().toLocaleTimeString()}] ${client.name} tools/call → Response Type: ${contentType}`,
+                    "c-info"
+                );
+
+                if (contentType.includes("text/event-stream")) {
+                    // Read SSE frames live as server emits ctx.info() + final result
+                    const reader = callRes.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = "";
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split("\n");
+                        buffer = lines.pop();
+                        for (const line of lines) {
+                            if (line.startsWith("data: ")) {
+                                const evt = JSON.parse(line.slice(6));
+                                if (evt.method === "notifications/message") {
+                                    appendLog(logId, `⚡ SSE log: ${evt.params.data}`, "c-warn");
+                                } else if (evt.result) {
+                                    appendLog(logId, `✓ Final Result: ${evt.result.content[0].text}`, "c-ok");
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Single JSON payload (no intermediate logs streamed)
+                    const json = await callRes.json();
+                    appendLog(logId, `✓ Single JSON: ${json.result.content[0].text}`, "c-ok");
+                }
+            } catch (err) {
+                appendLog(logId, `Error: ${err.message}`, "c-warn");
+            } finally {
+                card.classList.remove("active");
+                wire.classList.remove("pulse");
+            }
+        }
+
+        function runAllClients() {
+            CLIENTS.forEach((c) => runClient(c.id));
+        }
+    </script>
+</body>
+
+</html>
