@@ -412,6 +412,68 @@
             }
         }
 
+        // 2. Add this function right below runClient(id) in <script>
+        async function runDirectWithoutInit(id) {
+            const client = CLIENTS[id];
+            const mode = modeSelect.value;
+            const url = `http://127.0.0.1:8000/${mode}/mcp`;
+            const a = Number(document.getElementById(`a-${id}`).value);
+            const b = Number(document.getElementById(`b-${id}`).value);
+
+            const card = document.getElementById(`card-${id}`);
+            const wire = document.getElementById(`wire-${id}`);
+            const logId = `log-${id}`;
+            document.getElementById(logId).innerHTML = "";
+
+            card.classList.add("active");
+            wire.classList.add("pulse");
+
+            try {
+                appendLog(logId, `→ Skipping initialize! Sending raw tools/call...`, "c-warn");
+
+                // Jump straight to tools/call with sessionId = null (no Mcp-Session-Id header)
+                const callRes = await mcpPost(
+                    url,
+                    {
+                        jsonrpc: "2.0",
+                        id: 1,
+                        method: "tools/call",
+                        params: {
+                            name: "add",
+                            arguments: { a, b, client_name: client.name },
+                        },
+                    },
+                    null
+                );
+
+                appendLog(
+                    "serverLog",
+                    `[${new Date().toLocaleTimeString()}] ${client.name} DIRECT tools/call (${mode}) → HTTP ${callRes.status}`,
+                    callRes.ok ? "c-ok" : "c-warn"
+                );
+
+                if (!callRes.ok) {
+                    const errText = await callRes.text();
+                    appendLog(logId, `✗ Rejected (HTTP ${callRes.status}): ${errText}`, "c-warn");
+                    return;
+                }
+
+                const contentType = callRes.headers.get("Content-Type") || "";
+                if (contentType.includes("application/json")) {
+                    const json = await callRes.json();
+                    appendLog(logId, `✓ Stateless Success: ${json.result.content[0].text}`, "c-ok");
+                } else {
+                    const text = await callRes.text();
+                    appendLog(logId, `✓ Response: ${text}`, "c-ok");
+                }
+            } catch (err) {
+                appendLog(logId, `Error: ${err.message}`, "c-warn");
+            } finally {
+                card.classList.remove("active");
+                wire.classList.remove("pulse");
+            }
+        }
+
         function runAllClients() {
             CLIENTS.forEach((c) => runClient(c.id));
         }
