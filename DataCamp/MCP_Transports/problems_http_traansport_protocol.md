@@ -23,5 +23,4 @@
 
    4. In some scenarios, you'll want to set 'stateless_http' and 'json_response" to True, which breaks the workaround.
 
-
-## 
+      
