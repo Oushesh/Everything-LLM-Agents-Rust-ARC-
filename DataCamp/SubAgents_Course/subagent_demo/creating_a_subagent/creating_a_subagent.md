@@ -7,4 +7,3 @@
 ## Spin up a Code Reviewer:
    Scenario: You are working with a team on payments-app. Reviewing pull requests by hand (PRs) requests takes time and issues slip through -- so you'll create a code-quality-reviewer subagent that anyone can run before opening a PR.
 
-   
