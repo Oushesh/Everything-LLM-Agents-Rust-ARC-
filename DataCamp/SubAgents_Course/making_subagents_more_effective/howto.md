@@ -119,7 +119,10 @@
 
     Main Rule: Nice Triage. The rule of thumb is to delegate when the intermediate work doen't matter. 
 
-    Does the intermediate work matter? When you only need the answer -> delegate -> when you need explanation or reasoning skills (when you need to see every step on the way then ))
+    Does the intermediate work matter? When you only need the answer -> delegate -> when you need explanation or reasoning skills when you need to see every step on the way then its failing test, output, the debug trace, the bug-fix(reasoning), stay on the main thread.
+
+
+
 
 
 
