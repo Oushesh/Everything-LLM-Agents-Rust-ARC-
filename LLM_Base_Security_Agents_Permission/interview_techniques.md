@@ -17,25 +17,21 @@
    1. Naive Chunking -> Tokens overlpa
    2. Layout based chunking -> 
 
-
    The key point: How do you preserve document hierarchy, cross-references, and table semantics withotu blowing up token budgets? 
 
-
-   Strong trade-off framing: Contract flat recursive chunking against layout-aware parsing, parent-child indexing, or tree-summarization (like RAPTOR-style abstractions for global synthesis) vs. leaf-node retrieval for exact clause lookup) - and explicitly state the indexing cost and latency penalty you pay for higher recall.
-
+   Strong trade-off framing: Contract flat recursive chunking against layout-aware parsing, parent-child indexing, or tree-summarization (like RAPTOR-style abstractions for global synthesis) vs. leaf-node retrieval for exact clause lookup - and explicitly state the indexing cost and latency penalty you pay for higher recall.
 
 ## 2. Retrieval Strategy & Access Control (The Enterprise Bottleneck)
    IN a startup, everyone searches the same index. At a DAS 40 client, a junior analyst cannot retrieve board-level M&A documents through a shared chatbot.
 
    * What they probe: Hybrid search (dense vectors + sparse lexical/BM25)
 
-
-   Heybrid search -> The key idea is you have 2 systems together: 
-   
+   Hybrid search -> The key idea is you have 2 systems together:    
    A. Key word search -> Gives you a score
    B. Semantic Score where you map the the question  
 
-
+   *   
+   * 
 
 ## 3. Deterministic Guardrail vs Probabilisitc Generation: 
    Deloitte partners are actively aware that one hallucinated compliance answer can kill a 7-figure engagement.
