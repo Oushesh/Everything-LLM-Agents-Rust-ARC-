@@ -228,6 +228,8 @@
 
 Rather than polling transactional databases on a cron schedule—which adds unnecessary read I/O, increases staleness, and often misses hard deletes—this architecture uses **log-based Change Data Capture (CDC)** to keep the vector store synchronized with PostgreSQL in near real time.
 
+Below is an end-to-end architecture for a Postgresql -> Debezium -> Redpanda -> Python/Bytewax (Worker) -> Qdrant CDC RAG pipeline
+
 ### Architecture Overview
 
 ```mermaid
@@ -254,6 +256,10 @@ flowchart LR
         WK -->|d or pre-u:\ndelete by source_id| QD
     end
     ```
+
+    Below are the diagrams for the different systems: 
+
+    1. 
 
 
 ### Example 3: 
