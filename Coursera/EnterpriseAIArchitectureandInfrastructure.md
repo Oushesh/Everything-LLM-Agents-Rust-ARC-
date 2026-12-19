@@ -253,6 +253,7 @@ flowchart LR
         EM -->|idempotent uuid5 upsert| QD[(Qdrant\nrag_docs)]
         WK -->|d or pre-u:\ndelete by source_id| QD
     end
+    ```
 
 
 ### Example 3: 
