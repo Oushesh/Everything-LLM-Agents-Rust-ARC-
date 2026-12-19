@@ -222,35 +222,38 @@
 
 
 ### Example 2: Diagram and Architecture Setup
-    ## Event-Driven RAG Ingestion (CDC Architecture)
+   
 
-   Rather than polling transactional databases on a cron schedule—which adds unnecessary read I/O, increases staleness, and often misses hard deletes—this architecture uses **log-based Change Data Capture (CDC)** to keep the vector store synchronized with PostgreSQL in near real time.
+## Event-Driven RAG Ingestion (CDC Architecture)
 
-   ### Architecture Overview
+Rather than polling transactional databases on a cron schedule—which adds unnecessary read I/O, increases staleness, and often misses hard deletes—this architecture uses **log-based Change Data Capture (CDC)** to keep the vector store synchronized with PostgreSQL in near real time.
 
-   ```mermaid
-   flowchart LR
-      subgraph Source["Source Layer"]
-         PG[(PostgreSQL 16\npublic.documents)] --> WAL[WAL Stream\npgoutput]
-      end
+### Architecture Overview
 
-      subgraph Streaming["CDC & Event Broker"]
-         WAL -->|logical decoding| DBZ[Debezium Connect\nSlot: debezium_rag_slot]
-         DBZ -->|JSON envelope\nop: c / u / d / r| RP[[Redpanda Topic\npg.public.documents]]
-      end
+```mermaid
+flowchart LR
+    subgraph Source["Source Layer"]
+        PG[(PostgreSQL 16\npublic.documents)] --> WAL[WAL Stream\npgoutput]
+    end
 
-      subgraph Ingestion["Stream Processing (Python / Bytewax)"]
-         RP -->|manual offset commit| WK[Python Consumer]
-         WK -->|c / u / r| HG{SHA-256\nContent Hash Gate}
-         HG -->|text changed| EM[Embedding Model\nbge-small-en-v1.5]
-         HG -->|unchanged| SKIP([Skip Re-embedding])
-         WK -->|on retry exhaustion| DLQ[[Dead-Letter Queue]]
-      end
+    subgraph Streaming["CDC & Event Broker"]
+        WAL -->|logical decoding| DBZ[Debezium Connect\nSlot: debezium_rag_slot]
+        DBZ -->|JSON envelope\nop: c / u / d / r| RP[[Redpanda Topic\npg.public.documents]]
+    end
 
-      subgraph Storage["Vector Store"]
-         EM -->|idempotent uuid5 upsert| QD[(Qdrant\nrag_docs)]
-         WK -->|d or pre-u:\ndelete by source_id| QD
-      end
+    subgraph Ingestion["Stream Processing (Python / Bytewax)"]
+        RP -->|manual offset commit| WK[Python Consumer]
+        WK -->|c / u / r| HG{SHA-256\nContent Hash Gate}
+        HG -->|text changed| EM[Embedding Model\nbge-small-en-v1.5]
+        HG -->|unchanged| SKIP([Skip Re-embedding])
+        WK -->|on retry exhaustion| DLQ[[Dead-Letter Queue]]
+    end
+
+    subgraph Storage["Vector Store"]
+        EM -->|idempotent uuid5 upsert| QD[(Qdrant\nrag_docs)]
+        WK -->|d or pre-u:\ndelete by source_id| QD
+    end
+
 
 ### Example 3: 
 
