@@ -259,7 +259,24 @@ flowchart LR
 
     Below are the diagrams for the different systems: 
 
-    1. 
+    1. Implementation of skills like "content_hash" to skip unnecessary re-embedding and how failed event route to a Dead-Letter Queue (DLQ) 
+
+    
+![CDC RAG Flow](docs/cdc-rag-flow.svg)
+*Interactive version (toggle INSERT / UPDATE / DELETE paths): [Launch Live Diagram →]()*
+
+
+### Design Principles and Enterprise Trade-Offs
+    
+    ```
+    | Capability | Architectural Choice | Business / Operational Impact |
+| :--- | :--- | :--- |
+| **Low-Overhead Capture** | Debezium reading PostgreSQL WAL (`wal_level=logical`) | Avoids polling queries against the primary transactional DB and captures changes from app writes, migrations, and bulk imports alike. |
+| **Freshness & Compliance** | Propagates `c` (create), `u` (update), and `d` (delete) events | Enables near real-time retrieval freshness and supports GDPR-style deletion sync by removing deleted records from Qdrant. |
+| **Cost Control** | SHA-256 `content_hash` gate before embedding | Skips re-embedding on no-op updates (e.g., metadata or counter changes), lowering API/GPU spend. |
+| **Idempotency & Reliability** | Indexed `source_id` cleanup + deterministic `uuid5(source_id, chunk_index)` + manual Kafka offset commits | Prevents ghost chunks on shrinking documents, avoids duplicate vectors during retries, and isolates poison-pill payloads in a DLQ. |
+| **Operational Trade-Off** | Introduces Redpanda + Debezium Connect + replication slot monitoring | Best suited for multi-consumer fan-out, strict delete sync, or high-churn datasets; for small, low-churn corpora, a lightweight `updated_at` poller or `LISTEN/NOTIFY` queue is typically cheaper to operate. |
+    ```
 
 
 ### Example 3: 
