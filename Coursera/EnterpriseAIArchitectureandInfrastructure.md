@@ -67,15 +67,201 @@
       Excel tables 
       SharePoint/Confluence exports.
 
-      
+      How to solve this? Connectors -> Just APIs or build on APIs. sort of modality-aware normalisaiton 
+
+      RAW DATA-> CONNECTOR -> Refined Ingested Data -> Process and further processes.
+
+      Every connetor outpus a canonical document/chunk envelope with metada (source_id, destination_id, timsetamp, hash_content) -> from here create a pydantic class 
+
+      From those specs create a pydantic class with fastapi, pytest, baseclass etc.. python
+
+      ```
+      python
+      from collections import List
+      from type import Any
+      from abstractclass import ABC
+      class Connector(ABC):
+         source_id:str
+         tenant_id: str
+         source_type:Literal["Salesforce", "ServiceNow", "Sharepoint"]
+         
+         @abstractmethod
+         async def extract(self, document: Any) -> Any:
+            pass 
+            
+      ```
+
+### Sub-technologies:
+      * Connectors/CDC: Change Data Capture 
+      * Parsing/Multimodal Extraction: Unstructured, Docling, PyMuPDF,Nougat, layoutlm
+
+      * 
+
+### Connectors and CDC: Change Data Capture. 
+    Python Bytewax changed from JVM and apache Spark and apache Kafka sytem. The Bytewax framework is pretty recent and not deprecated (active management) and underlying library is PyO3 and rust. 
+
+    Advantages of Bytewax: 7 to 25 times less memory than Apache Flink. (TU Berlin)
+
+    Advantages we had was: no need to maintain Apache Flink and we use less memory compared to the others. Team of ML, LLM People, so pythonic way of doing things is preferred.
+
+    Second, bytewax uses Rust as Backend -> PyO3 Bindings here.
+
+    ```
+    ```
+    
+
+
+### Example 1: Setup of a Docker Compose Setup with Postgres, Debezium and a python worker
+
+    The next question is what the python worker needs to handle? 
+
+    The main presentation diagram is: PostgreSQL (DB) of Raw Data -> Debezium Connect -> Redpanda -> Python Consumer (python script to do operations) -> Qdrant (Vector DB)
+
+   Option was Debezium -> The problem is its based on JVM
+   I have Debezium Certificate to get the job.
+
+
+     ```
+     cdc-rag/
+      ├── docker-compose.yml
+      ├── register-connector.json
+      └── consumer/
+         ├── Dockerfile
+         ├── requirements.txt
+         └── worker.py
+     ```
+     
+     1. docker-compose.yml
+     ```
+     services:
+      postgres:
+         image: postgres:16-alpine
+         container_name: cdc-postgres
+         environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgrespassword
+            POSTGRES_DB: rag_db
+         command:
+            - "postgres"
+            - "-c"
+            - "wal_level=logical"   # Required for Debezium WAL decoding
+         ports:
+            - "5432:5432"
+         healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d rag_db"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+      redpanda:
+         image: redpandadata/redpanda:v24.2.4
+         container_name: cdc-redpanda
+         command:
+            - redpanda
+            - start
+            - --overprovisioned
+            - --smp=1
+            - --memory=512M
+            - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+            - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+         ports:
+            - "19092:19092"
+         healthcheck:
+            test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+      debezium:
+         image: quay.io/debezium/connect:2.7.3.Final
+         container_name: cdc-debezium
+         depends_on:
+            postgres:
+            condition: service_healthy
+            redpanda:
+            condition: service_healthy
+         environment:
+            BOOTSTRAP_SERVERS: redpanda:9092
+            GROUP_ID: 1
+            CONFIG_STORAGE_TOPIC: my_connect_configs
+            OFFSET_STORAGE_TOPIC: my_connect_offsets
+            STATUS_STORAGE_TOPIC: my_connect_statuses
+            CONFIG_STORAGE_REPLICATION_FACTOR: 1
+            OFFSET_STORAGE_REPLICATION_FACTOR: 1
+            STATUS_STORAGE_REPLICATION_FACTOR: 1
+         ports:
+            - "8083:8083"
+
+      qdrant:
+         image: qdrant/qdrant:latest
+         container_name: cdc-qdrant
+         ports:
+            - "6333:6333"
+         volumes:
+            - qdrant_storage:/qdrant/storage
+
+      python-consumer:
+         build: ./consumer
+         container_name: cdc-python-consumer
+         depends_on:
+            - redpanda
+            - qdrant
+         environment:
+            KAFKA_BOOTSTRAP: redpanda:9092
+            KAFKA_TOPIC: pg.public.documents
+            QDRANT_URL: http://qdrant:6333
+            COLLECTION_NAME: rag_docs
+         restart: unless-stopped
+
+      volumes:
+      qdrant_storage:
+
+     ```
+
+     2. Debezium Connector Config(register-connector.json)
+
+
+### Example 2: Diagram and Architecture Setup
+    ## Event-Driven RAG Ingestion (CDC Architecture)
+
+   Rather than polling transactional databases on a cron schedule—which adds unnecessary read I/O, increases staleness, and often misses hard deletes—this architecture uses **log-based Change Data Capture (CDC)** to keep the vector store synchronized with PostgreSQL in near real time.
+
+   ### Architecture Overview
+
+   ```mermaid
+   flowchart LR
+      subgraph Source["Source Layer"]
+         PG[(PostgreSQL 16\npublic.documents)] --> WAL[WAL Stream\npgoutput]
+      end
+
+      subgraph Streaming["CDC & Event Broker"]
+         WAL -->|logical decoding| DBZ[Debezium Connect\nSlot: debezium_rag_slot]
+         DBZ -->|JSON envelope\nop: c / u / d / r| RP[[Redpanda Topic\npg.public.documents]]
+      end
+
+      subgraph Ingestion["Stream Processing (Python / Bytewax)"]
+         RP -->|manual offset commit| WK[Python Consumer]
+         WK -->|c / u / r| HG{SHA-256\nContent Hash Gate}
+         HG -->|text changed| EM[Embedding Model\nbge-small-en-v1.5]
+         HG -->|unchanged| SKIP([Skip Re-embedding])
+         WK -->|on retry exhaustion| DLQ[[Dead-Letter Queue]]
+      end
+
+      subgraph Storage["Vector Store"]
+         EM -->|idempotent uuid5 upsert| QD[(Qdrant\nrag_docs)]
+         WK -->|d or pre-u:\ndelete by source_id| QD
+      end
+
+### Example 3: 
 
 
 
 
+### Reference: 
+    * https://llms3.com/guides/python-streaming-bytewax-flink
+    *  https://www.udemy.com/course/debezium-for-mysql/?srsltid=AY6E963Tm9jkzXWbZIy-wLdtNTbah2C99_DhVXzc9ZP7GoF0T_gkPVPb
 
-
-
-
+    * 
 
 
 
