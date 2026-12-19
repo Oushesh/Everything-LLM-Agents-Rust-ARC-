@@ -268,7 +268,7 @@ flowchart LR
 
 ### Design Principles and Enterprise Trade-Offs
     
-    ```
+    
     | Capability | Architectural Choice | Business / Operational Impact |
 | :--- | :--- | :--- |
 | **Low-Overhead Capture** | Debezium reading PostgreSQL WAL (`wal_level=logical`) | Avoids polling queries against the primary transactional DB and captures changes from app writes, migrations, and bulk imports alike. |
@@ -276,7 +276,7 @@ flowchart LR
 | **Cost Control** | SHA-256 `content_hash` gate before embedding | Skips re-embedding on no-op updates (e.g., metadata or counter changes), lowering API/GPU spend. |
 | **Idempotency & Reliability** | Indexed `source_id` cleanup + deterministic `uuid5(source_id, chunk_index)` + manual Kafka offset commits | Prevents ghost chunks on shrinking documents, avoids duplicate vectors during retries, and isolates poison-pill payloads in a DLQ. |
 | **Operational Trade-Off** | Introduces Redpanda + Debezium Connect + replication slot monitoring | Best suited for multi-consumer fan-out, strict delete sync, or high-churn datasets; for small, low-churn corpora, a lightweight `updated_at` poller or `LISTEN/NOTIFY` queue is typically cheaper to operate. |
-    ```
+    
 
 
 ### Example 3: 
