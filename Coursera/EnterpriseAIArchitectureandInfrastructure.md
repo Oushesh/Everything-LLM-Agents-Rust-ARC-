@@ -32,21 +32,53 @@
 
 ## Data Ingestion Pipelines and Protocols: 
    * Multi-Source Integration -> Multimodal or not? 
-     Resilient connectors 
+     * Resilient connectors across legacy, cloud, vendor APIs, IoT and multimodal or not ?? 
+
+
 
    * Throughput optimisation -> Rust, Streaming Capabilities (rust vector type)
 
+    Handling Spikes without dropping records or causing downstream latency. 
+
    * Fault Tolerance Mechanisms 
-     How to implement ? 
+     How to implement ? (Retry Logix, dead-letter queues, schema-drift alerting)
 
    * Ingestion Security: 
       how to ensure security? Ensuring that all data transferred from external sources to the enterprise boundary is encrypted and verified for integrity before entering the primary data environment.
+
+      For security we know we have to encrypt data. 
+      Do I go for encryption in transit or encrpytion at rest, 
+      integrity verification before entering the primary environment.
+
 
 
 
 ## Case Study How would we apply those principles on the technologies top-down ? 
 
-   Lets say a company like Deloitte would want to implement an AI solution and 
+   Lets say a company like Deloitte would want to implement an AI solution how would we do that ? 
+
+   1. Multi-Source Integration (Yes, design for multimodal)
+      In enterprise RAG, treating ingestion as "text-only" usually breaks when you have other forms of data:
+
+      scanned PDFs, 
+      enginering diagrams 
+      pictures
+      presentations (powerpoint) 
+      Excel tables 
+      SharePoint/Confluence exports.
+
+      
+
+
+
+
+
+
+
+
+
+
+
 
 
 
