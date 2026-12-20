@@ -47,7 +47,7 @@ Let's say a company like Deloitte wants to implement an AI solution. How would w
 
 In enterprise RAG, treating ingestion as "text-only" usually breaks when you encounter other forms of data:
 
-- Scanned PDFs
+- Scanned PDFs -> 
 - Engineering diagrams
 - Pictures / images
 - Presentations (PowerPoint)
@@ -66,7 +66,6 @@ Every connector outputs a canonical document/chunk envelope with metadata (`sour
 from abc import ABC, abstractmethod
 from typing import Any, Literal
 
-
 class Connector(ABC):
     source_id: str
     tenant_id: str
@@ -79,8 +78,9 @@ class Connector(ABC):
 
 ### Sub-Technologies
 
-- **Connectors / CDC:** Change Data Capture
-- **Parsing / Multimodal Extraction:** Unstructured, Docling, PyMuPDF, Nougat, LayoutLM
+- ** Connectors / CDC:** Change Data Capture
+- ** Parsing / Multimodal Extraction:** Unstructured, Docling, PyMuPDF, Nougat, LayoutLM
+
 
 ### Connectors and CDC (Change Data Capture)
 
@@ -281,3 +281,18 @@ A counterintuitive 2026 finding worth dropping in your Deloitte interview: tiny 
 | **Gemini 3 Pro** | Closed API | Proprietary | 92.91 (v1.6) | Zero-infra API fallback for messy layouts & complex reasoning |
 | **Qwen3-VL-235B** | 235B | Apache 2.0 | 89.78 (v1.6) | Schema-guided JSON extraction & complex chart reasoning (multi-GPU) |
 | **GPT-5.2** | Closed API | Proprietary | 86.59 (v1.6) | API reasoning/extraction when you don't want to self-host |
+
+
+## Storytelling: 
+   Phase 1 (MVP - Cron/Batch Ingestion): "
+   We started pragmatically with a scheduled cron job doing offline batch ingestion against PostgeSQL. That got the RAG system live quicklty without exra broker infrastructure.
+
+   The Bottleneck: " As the data grew two problems surfaced: bulk updates triggered polling queries and embedding API rate-limit spikes, and our batch job struggled to cleanly track hard deletes and keep answers fresh between runs."
+
+
+   Phase 2 (Production - CDC + Redpanda): To fix the latency issue when doing massive updates we use Debezium + Redpanda + Python Bytewax as a CDC RAG pipeline.
+
+
+
+## Reference: 
+   https://dev.to/mohhddhassan/how-debezium-uses-postgresql-wal-for-change-data-capture-3l19

@@ -1,0 +1,16 @@
+input:
+  generate:
+    interval: 200ms
+    count: 0
+    mapping: |
+      root.event_id = uuid_v4()
+      root.user_id = "user-" + random_int(min: 1, max: 5).string()
+      root.action = ["login", "click", "purchase", "logout"].index(random_int(min: 0, max: 3))
+      root.amount = if root.action == "purchase" { (random_int(min: 10, max: 250)) } else { 0 }
+      root.ts = now()
+
+output:
+  kafka:
+    addresses: ["localhost:19092"]
+    topic: "events.raw"
+    key: '${! json("user_id") }'
