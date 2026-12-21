@@ -1,0 +1,17 @@
+input:
+  generate:
+    interval: 0s # No delay = maximum burst speed
+    count: 5000 # Simulates a 5,000-row bulk update
+    mapping: |
+      root.event_id = uuid_v4()
+      root.user_id = "user-" + random_int(min: 1, max: 5).string()
+      root.action = "bulk_update"
+      root.amount = random_int(min: 10, max: 250)
+      root.ts = now()
+
+output:
+  kafka:
+    addresses: ["localhost:19092"]
+    topic: "events.raw"
+    key: '${! json("user_id") }'
+    max_in_flight: 64
