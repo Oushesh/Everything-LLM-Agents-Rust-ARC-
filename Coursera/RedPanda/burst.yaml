@@ -1,7 +1,7 @@
 input:
   generate:
     interval: 0s # No delay = maximum burst speed
-    count: 5000 # Simulates a 5,000-row bulk update
+    count: ${BURST_COUNT:5000} # Simulates a bulk update (default: 5,000 rows)
     mapping: |
       root.event_id = uuid_v4()
       root.user_id = "user-" + random_int(min: 1, max: 5).string()

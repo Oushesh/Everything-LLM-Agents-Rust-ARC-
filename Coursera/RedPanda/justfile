@@ -40,6 +40,17 @@ sim:
 tui:
     mprocs
 
+# Reset events.raw topic for a clean 0-lag baseline
+reset:
+    rpk topic delete {{topic}} --brokers {{brokers}} 2>/dev/null || true
+    sleep 1
+    rpk topic create {{topic}} --brokers {{brokers}}
+
+# Run Layer 1 (headless experiment) + Layer 2 (deterministic verification)
+test burst_count="500" delay="0.01":
+    BURST_COUNT={{burst_count}} CONSUMER_DELAY_SEC={{delay}} ./test/run_experiment.sh
+    python3 ./test/verify_lag.py --burst-count {{burst_count}}
+
 # Run full burst experiment (consumer + plotter + burst) in one terminal
 experiment: up
     #!/usr/bin/env bash

@@ -2,8 +2,11 @@
 # This script simulates the slow PostgresQL database.
 
 import json
+import os
 import time
 from confluent_kafka import Consumer
+
+DELAY_SEC = float(os.getenv("CONSUMER_DELAY_SEC", "0.05"))
 
 consumer = Consumer(
    {
@@ -36,7 +39,7 @@ try:
         
         # Simulate slow embedding API call
         # Here we could call the function of the embedding call that helps solve the embedding or injest the data and perform some operations
-        time.sleep(0.05)
+        time.sleep(DELAY_SEC)
 
         processed +=1
         consumer.commit (message=msg,asynchronous=False)
