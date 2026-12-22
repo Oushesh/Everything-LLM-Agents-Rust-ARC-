@@ -41,9 +41,8 @@
 
    Using an AI Agent in staging/CI to actively break your pipeline before a rollout is actually a strong, practical use case (essentially autonomous chaos engineering):
 
+## 
 
-   Generate realistic bursts: 
-   Given a schema change or new 
    
    
    
