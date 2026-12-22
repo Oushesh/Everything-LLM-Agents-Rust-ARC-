@@ -27,3 +27,6 @@ HingeReview/*
 
 *.next/*
 */node_modules/*
+
+
+*.csv

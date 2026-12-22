@@ -1,0 +1,59 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+demo_dir := "demo_redpanda"
+brokers  := "localhost:19092"
+topic    := "events.raw"
+
+# Show available recipes
+default:
+    @just --list
+
+# Start Redpanda broker in the background
+up:
+    docker compose up -d
+
+# Stop Redpanda broker
+down:
+    docker compose down
+
+# Ensure the events.raw topic exists
+topic:
+    rpk topic create {{topic}} --brokers {{brokers}} || true
+
+# Run the slow consumer (~20 msg/s)
+consumer:
+    uv run --directory {{demo_dir}} slow_consumer.py
+
+# Poll Redpanda metrics and plot lag curve on Ctrl+C
+plot:
+    uv run --directory {{demo_dir}} plot_lag.py
+
+# Fire 5,000-event burst using burst.yaml
+burst:
+    rpk connect run burst.yaml
+
+# Stream steady-state traffic (5 events/s) using sim.yaml
+sim:
+    rpk connect run sim.yaml
+
+# Launch interactive TUI with all processes (requires mprocs)
+tui:
+    mprocs
+
+# Run full burst experiment (consumer + plotter + burst) in one terminal
+experiment: up
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "Waiting for Redpanda metrics endpoint..."
+    for i in $(seq 1 30); do
+        curl -sf http://localhost:9644/public_metrics >/dev/null && break
+        sleep 1
+    done
+    rpk topic create {{topic}} --brokers {{brokers}} 2>/dev/null || true
+    uv run --directory {{demo_dir}} slow_consumer.py &
+    CONSUMER_PID=$!
+    (sleep 3 && echo ">>> Firing 5,000-event burst (burst.yaml)..." && rpk connect run burst.yaml) &
+    BURST_PID=$!
+    trap 'kill $CONSUMER_PID $BURST_PID 2>/dev/null || true' EXIT
+    echo ">>> Starting plotter (press Ctrl+C once lag drains to save {{demo_dir}}/lag_curve.png)..."
+    uv run --directory {{demo_dir}} plot_lag.py

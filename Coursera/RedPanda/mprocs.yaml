@@ -1,0 +1,20 @@
+procs:
+  redpanda:
+    shell: "docker compose up"
+
+  consumer:
+    cwd: "demo_redpanda"
+    cmd: ["uv", "run", "slow_consumer.py"]
+
+  plotter:
+    cwd: "demo_redpanda"
+    cmd: ["uv", "run", "plot_lag.py"]
+    stop: "SIGINT"
+
+  burst:
+    cmd: ["rpk", "connect", "run", "burst.yaml"]
+    autostart: false
+
+  sim:
+    cmd: ["rpk", "connect", "run", "sim.yaml"]
+    autostart: false
